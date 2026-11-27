@@ -1827,17 +1827,17 @@
       if (!name || typeof name !== 'string') return false;
       const s = name.trim();
       if (s.length < 2 || s.length > 25) return false;
-      // Допустима кириллица или латиница (обычные имена вроде Daria, Alex, Sasha, Lexa)
-      if (!/^[а-яёА-ЯЁa-zA-Z\s\-]+$/i.test(s)) return false;
-      // Проверка на троллинг/повторяющиеся буквы 3+ раз (Сссс, Ваааааа)
-      if (/([а-яёa-z])\1\1/i.test(s)) return false;
+      // Должно состоять из кириллицы (допустим дефис)
+      if (!/^[а-яёА-ЯЁ\s\-]+$/i.test(s)) return false;
+      // Проверка на троллинг/повторяющиеся буквы 3+ раз (Сссс, Ваааааа, Бебебе)
+      if (/([а-яё])\1\1/i.test(s)) return false;
       const lower = s.toLowerCase();
       // Стоп-слова фейковых имен
-      if (['ученик', 'студент', 'пользователь', 'куратор', 'админ', 'человек', 'не указан', 'тест', 'unknown', 'noname', 'бот', 'student', 'user'].includes(lower)) {
+      if (['ученик', 'студент', 'пользователь', 'куратор', 'админ', 'человек', 'не указан', 'тест', 'unknown', 'noname', 'бот'].includes(lower)) {
         return false;
       }
       // Должна быть хотя бы одна гласная буква
-      if (!/[аеёиоуыэюяaeiouy]/i.test(lower)) return false;
+      if (!/[аеёиоуыэюя]/i.test(lower)) return false;
       return true;
     }
 
