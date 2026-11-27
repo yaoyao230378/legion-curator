@@ -492,7 +492,7 @@
             <span id="statNewbie" class="hidden">0</span>
           </div>
           <div class="bg-emerald-50 border border-emerald-200 p-2 rounded-xl">
-            <div class="text-emerald-700 font-medium">🏆 Сильные (70+)</div>
+            <div id="statGoodTitle" class="text-emerald-700 font-medium">🏆 Сильные (50+)</div>
             <div id="statGood" class="font-bold text-base text-emerald-700">0</div>
           </div>
           <div class="bg-cyan-50 border border-cyan-200 p-2 rounded-xl">
@@ -511,7 +511,7 @@
             <button data-filter="all" class="rv-filter-btn px-2.5 py-1 rounded-lg font-bold bg-slate-900 text-white">Все ученики</button>
             <button data-filter="lost" class="rv-filter-btn px-2.5 py-1 rounded-lg font-bold bg-red-100 text-red-800 hover:bg-red-200 border border-red-300">🚨 Пропали в 3 блоке</button>
             <button data-filter="newbie" class="rv-filter-btn px-2.5 py-1 rounded-lg font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300">🆕 Новенькие</button>
-            <button data-filter="good" class="rv-filter-btn px-2.5 py-1 rounded-lg font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100">🏆 70+ (Сильные)</button>
+            <button data-filter="good" class="rv-filter-btn px-2.5 py-1 rounded-lg font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100">🏆 <span id="filterGoodText">50+ (Сильные)</span></button>
             <button data-filter="mid" class="rv-filter-btn px-2.5 py-1 rounded-lg font-semibold bg-cyan-50 text-cyan-800 hover:bg-cyan-100">📈 Середнячки</button>
             <button data-filter="weak" class="rv-filter-btn px-2.5 py-1 rounded-lg font-semibold bg-rose-50 text-rose-800 hover:bg-rose-100">📉 Слабые / Долги</button>
             <button data-filter="no_vk" class="rv-filter-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Без VK ID</button>
@@ -1585,7 +1585,8 @@
     "title": "1 Блок 🌱 (Сентябрь — Старт)",
     "icon": "🌱",
     "badge": "Старт курса",
-    "question": "как начало? комфортно ли совмещать со школой?"
+    "question": "как начало? комфортно ли совмещать со школой?",
+    "defaultThreshold": 50
   },
   "2": {
     "num": 2,
@@ -1594,7 +1595,8 @@
     "title": "2 Блок 📈 (Октябрь — Разгон)",
     "icon": "📈",
     "badge": "Разгон темпа",
-    "question": "как темп? чувствуешь ли уверенность в 1-й части?"
+    "question": "как темп? чувствуешь ли уверенность в 1-й части?",
+    "defaultThreshold": 55
   },
   "3": {
     "num": 3,
@@ -1603,7 +1605,8 @@
     "title": "3 Блок 📐 (Ноябрь — Уравнения №13)",
     "icon": "📐",
     "badge": "Уравнения №13",
-    "question": "оцени месяц от 1 до 10? как тебе изменения в ЕГЭ?"
+    "question": "оцени месяц от 1 до 10? как тебе изменения в ЕГЭ?",
+    "defaultThreshold": 60
   },
   "4": {
     "num": 4,
@@ -1612,7 +1615,8 @@
     "title": "4 Блок 🎄 (Декабрь — Новый Год)",
     "icon": "🎄",
     "badge": "С Новым Годом!",
-    "question": "как новогоднее настроение? готов(а) к каникулам и оливье?"
+    "question": "как новогоднее настроение? готов(а) к каникулам и оливье?",
+    "defaultThreshold": 65
   },
   "5": {
     "num": 5,
@@ -1621,7 +1625,8 @@
     "title": "5 Блок 🎯 (Январь — Экватор курса)",
     "icon": "🎯",
     "badge": "Экватор курса",
-    "question": "как настрой на вторую половину? экватор позади!"
+    "question": "как настрой на вторую половину? экватор позади!",
+    "defaultThreshold": 70
   },
   "6": {
     "num": 6,
@@ -1630,7 +1635,8 @@
     "title": "6 Блок ⚡ (Февраль — ~100 дней)",
     "icon": "⚡",
     "badge": "~100 дней до ЕГЭ",
-    "question": "осталось 100 дней, чувствуешь приближение? как параметры?"
+    "question": "осталось 100 дней, чувствуешь приближение? как параметры?",
+    "defaultThreshold": 74
   },
   "7": {
     "num": 7,
@@ -1639,7 +1645,8 @@
     "title": "7 Блок ☀️ (Март — Весна и критерии)",
     "icon": "☀️",
     "badge": "Весна и критерии",
-    "question": "чувствуешь весенний прилив сил? как оформление задач?"
+    "question": "чувствуешь весенний прилив сил? как оформление задач?",
+    "defaultThreshold": 78
   },
   "8": {
     "num": 8,
@@ -1648,7 +1655,8 @@
     "title": "8 Блок ⏱️ (Апрель — Тайминг)",
     "icon": "⏱️",
     "badge": "Предпоследний блок",
-    "question": "остался месяц! укладываешься в 30 минут по 1-й части?"
+    "question": "остался месяц! укладываешься в 30 минут по 1-й части?",
+    "defaultThreshold": 82
   },
   "9": {
     "num": 9,
@@ -1657,7 +1665,8 @@
     "title": "9 Блок 🚀 (Май — Финальный рывок)",
     "icon": "🚀",
     "badge": "Финальный рывок!",
-    "question": "колоссальный путь пройден! как боевой настрой? верю в тебя!"
+    "question": "колоссальный путь пройден! как боевой настрой? верю в тебя!",
+    "defaultThreshold": 85
   }
 };
 
@@ -3191,7 +3200,19 @@
     /* ============================================================
        6. АВТООПРЕДЕЛЕНИЕ И КАТЕГОРИЗАЦИЯ УЧЕНИКОВ
        ============================================================ */
-    function categorizeStudent(s, goodThreshold = 70) {
+    
+    function updateDynamicThresholdLabels(thresh) {
+      const val = (thresh !== undefined && thresh !== null) ? thresh : (parseFloat(document.getElementById('goodScoreThreshold')?.value) || 70);
+      const statTitle = document.getElementById('statGoodTitle');
+      if (statTitle) statTitle.textContent = `🏆 Сильные (${val}+)`;
+
+      const filterBtn = document.getElementById('filterGoodText');
+      if (filterBtn) filterBtn.textContent = `${val}+ (Сильные)`;
+
+      const unitSpan = document.getElementById('goodScoreUnit');
+      if (unitSpan) unitSpan.textContent = `тест. баллов (${val}+ = Сильный)`;
+    }
+function categorizeStudent(s, goodThreshold = 70) {
       if (!s) return 'weak';
       if (s.isNewbie) return 'newbie';
 
@@ -4805,6 +4826,14 @@
       }
 
       const meta = BLOCK_METADATA[n] || BLOCK_METADATA[3];
+
+      // Плавное повышение планки сильного ученика по блокам (50 -> 85)
+      const curThresh = meta.defaultThreshold || (50 + (n - 1) * 4);
+      const threshInput = document.getElementById('goodScoreThreshold');
+      if (threshInput) {
+        threshInput.value = curThresh;
+      }
+      updateDynamicThresholdLabels(curThresh);
 
       // 1. Обновление шапки и бейджей
       if (state.mode === 'probnik' || !state.mode) {
@@ -6697,6 +6726,19 @@
 
       // Запуск анализа пробников
       document.getElementById('analyzeProbniksBtn').addEventListener('click', analyzeProbniks);
+
+      // Реактивный пересчет при ручном изменении порога сильного ученика
+      const threshInputEl = document.getElementById('goodScoreThreshold');
+      if (threshInputEl) {
+        threshInputEl.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value) || 70;
+          updateDynamicThresholdLabels(val);
+          if (state.review && state.review.length > 0) {
+            state.review.forEach(s => { s.tier = categorizeStudent(s, val); });
+            renderReviewTable(getCurrentFilter(), document.getElementById('reviewSearchInput')?.value || '');
+          }
+        });
+      }
 
       document.getElementById('recalcCategoriesBtn').addEventListener('click', () => {
         const good = parseFloat(document.getElementById('goodScoreThreshold').value) || 70;
