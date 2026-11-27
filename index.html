@@ -1827,17 +1827,17 @@
       if (!name || typeof name !== 'string') return false;
       const s = name.trim();
       if (s.length < 2 || s.length > 25) return false;
-      // Должно состоять из кириллицы (допустим дефис)
-      if (!/^[а-яёА-ЯЁ\s\-]+$/i.test(s)) return false;
-      // Проверка на троллинг/повторяющиеся буквы 3+ раз (Сссс, Ваааааа, Бебебе)
-      if (/([а-яё])\1\1/i.test(s)) return false;
+      // Допустима кириллица или латиница (обычные имена вроде Daria, Alex, Sasha, Lexa)
+      if (!/^[а-яёА-ЯЁa-zA-Z\s\-]+$/i.test(s)) return false;
+      // Проверка на троллинг/повторяющиеся буквы 3+ раз (Сссс, Ваааааа)
+      if (/([а-яёa-z])\1\1/i.test(s)) return false;
       const lower = s.toLowerCase();
       // Стоп-слова фейковых имен
-      if (['ученик', 'студент', 'пользователь', 'куратор', 'админ', 'человек', 'не указан', 'тест', 'unknown', 'noname', 'бот'].includes(lower)) {
+      if (['ученик', 'студент', 'пользователь', 'куратор', 'админ', 'человек', 'не указан', 'тест', 'unknown', 'noname', 'бот', 'student', 'user'].includes(lower)) {
         return false;
       }
       // Должна быть хотя бы одна гласная буква
-      if (!/[аеёиоуыэюя]/i.test(lower)) return false;
+      if (!/[аеёиоуыэюяaeiouy]/i.test(lower)) return false;
       return true;
     }
 
@@ -3558,14 +3558,28 @@
             defIdx = (nonEntry.length ? nonEntry[nonEntry.length - 1] : cand[cand.length - 1]).i;
           }
         } else if (slotNum === 3) {
-          // Ищем колонку Пробника для текущего блока
-          const re = new RegExp('пробник\\s*№?\\s*' + curBlock + '|урок\\s*№?\\s*1\\b', 'i');
-          const pIdx = b.cols.findIndex(c => re.test(c.header));
-          if (pIdx >= 0) {
-            defIdx = pIdx;
+          if (curBlock === 1) {
+            // Для 1 блока ключевой пробник — это ВХОДНОЙ пробник!
+            const vEntry = b.cols.findIndex(c => /входн/i.test(c.header));
+            if (vEntry >= 0) {
+              defIdx = vEntry;
+            } else if (cand.length) {
+              defIdx = cand[0].i;
+            } else {
+              defIdx = 0;
+            }
           } else {
-            const col3Idx = b.cols.findIndex(c => c.index === 3);
-            defIdx = col3Idx >= 0 ? col3Idx : (b.cols.length > 2 ? 2 : 0);
+            // Ищем колонку Пробника для текущего блока (Блоки 2..9)
+            const re = new RegExp('пробник\\s*№?\\s*' + curBlock + '|пробник\\s*№?\\s*' + (curBlock - 1), 'i');
+            const pIdx = b.cols.findIndex(c => re.test(c.header));
+            if (pIdx >= 0) {
+              defIdx = pIdx;
+            } else if (cand.length) {
+              defIdx = cand[cand.length - 1].i;
+            } else {
+              const col3Idx = b.cols.findIndex(c => c.index === 3);
+              defIdx = col3Idx >= 0 ? col3Idx : (b.cols.length > 2 ? 2 : 0);
+            }
           }
         }
         sel.innerHTML = b.cols.map((c, i) => `<option value="${i}" ${i === defIdx ? 'selected' : ''}>${esc(c.label)}</option>`).join('');
@@ -3643,9 +3657,15 @@
           if (s2Match) matchedB2Keys.add(key);
 
           // Баллы
-          const s1 = s1Match ? (extractProbnikScore(s1Match.row[col1]) ?? pctToScore(cellPct(s1Match.row, col1))) : null;
-          const s2 = s2Match ? (extractProbnikScore(s2Match.row[col2]) ?? pctToScore(cellPct(s2Match.row, col2))) : null;
-          const s3 = extractProbnikScore(s3Item.row[col3]);
+          let s1 = s1Match ? (extractProbnikScore(s1Match.row[col1]) ?? pctToScore(cellPct(s1Match.row, col1))) : null;
+          let s2 = s2Match ? (extractProbnikScore(s2Match.row[col2]) ?? pctToScore(cellPct(s2Match.row, col2))) : null;
+          let s3 = extractProbnikScore(s3Item.row[col3]);
+
+          // Для 1-го блока входной пробник и является текущим пробником блока!
+          if (curBlock === 1) {
+            if (s3 == null && s1 != null) s3 = s1;
+            if (s1 == null && s3 != null) s1 = s3;
+          }
 
           // Статистика ДЗ по закрытым урокам
           const hwStats = calculateBlock3Stats(s3Item.row, b3.cols, col3);
@@ -6902,8 +6922,13 @@
       // Загрузка реальных имен из ВК
       async function fetchVkRealNames() {
         if (!state.token) {
-          alert('Сначала укажи и проверь ключ доступа сообщества на Шаге 1!');
-          return;
+          const inp = document.getElementById('tokenInput');
+          if (inp && inp.value.trim()) {
+            state.token = inp.value.trim();
+          } else {
+            const saved = localStorage.getItem('vk_curator_token');
+            if (saved) state.token = saved;
+          }
         }
 
         const btn = document.getElementById('fetchVkNamesBtn');
@@ -6912,41 +6937,65 @@
         btn.disabled = true;
 
         try {
-          const studentsWithId = state.review.filter(s => s.vkId && /^\d+$/.test(s.vkId));
-          if (!studentsWithId.length) {
-            alert('Не найдено учеников с цифровым VK ID.');
-            return;
+          let updatedCount = 0;
+
+          // 1. Сначала мгновенно сопоставляем с уже загруженными участниками группы state.groupMembers
+          if (state.groupMembers && state.groupMembers.length) {
+            const memberMap = new Map();
+            state.groupMembers.forEach(m => {
+              if (m.id) memberMap.set(String(m.id), m);
+              if (m.domain) memberMap.set(m.domain.toLowerCase(), m);
+            });
+
+            state.review.forEach(s => {
+              const u = s.vkId ? memberMap.get(String(s.vkId).toLowerCase()) : null;
+              if (u && u.first_name) {
+                const best = pickBestStudentName(s.fullName || s.rawName || s.name, u);
+                s.name = best.name;
+                if (best.isReal) {
+                  s.fullName = best.fullName;
+                }
+                s.isUnrealName = !best.isReal;
+                updatedCount++;
+              }
+            });
           }
 
-          let updatedCount = 0;
-          for (let i = 0; i < studentsWithId.length; i += 80) {
-            const batch = studentsWithId.slice(i, i + 80);
-            const idsStr = batch.map(s => s.vkId).join(',');
-            const users = await callVkApi('users.get', { user_ids: idsStr, fields: 'first_name,last_name,sex' });
+          // 2. Для оставшихся учеников с цифровым VK ID делаем запрос в VK API
+          const studentsToFetch = state.review.filter(s => s.vkId && /^\d+$/.test(s.vkId));
+          if (studentsToFetch.length && state.token) {
+            for (let i = 0; i < studentsToFetch.length; i += 80) {
+              const batch = studentsToFetch.slice(i, i + 80);
+              const idsStr = batch.map(s => s.vkId).join(',');
+              try {
+                const users = await callVkApi('users.get', { user_ids: idsStr, fields: 'first_name,last_name,sex' });
+                if (users && users.length) {
+                  const uMap = new Map();
+                  users.forEach(u => uMap.set(String(u.id), u));
 
-            if (users && users.length) {
-              const uMap = new Map();
-              users.forEach(u => uMap.set(String(u.id), u));
-
-              batch.forEach(s => {
-                const u = uMap.get(String(s.vkId));
-                if (u && u.first_name) {
-                  const best = pickBestStudentName(s.fullName || s.rawName || s.name, u);
-                  s.name = best.name;
-                  if (best.isReal) {
-                    s.fullName = best.fullName;
-                  }
-                  s.isUnrealName = !best.isReal;
-                  updatedCount++;
+                  batch.forEach(s => {
+                    const u = uMap.get(String(s.vkId));
+                    if (u && u.first_name) {
+                      const best = pickBestStudentName(s.fullName || s.rawName || s.name, u);
+                      s.name = best.name;
+                      if (best.isReal) {
+                        s.fullName = best.fullName;
+                      }
+                      s.isUnrealName = !best.isReal;
+                      updatedCount++;
+                    }
+                  });
                 }
-              });
+              } catch (apiErr) {
+                console.warn('users.get API partial warning:', apiErr);
+              }
             }
           }
 
-          renderReviewTable(getCurrentFilter(), document.getElementById('reviewSearchInput').value);
-          alert(`✓ Успешно обновлены реальные имена из ВК для ${updatedCount} учеников!`);
+          renderReviewTable(getCurrentFilter(), document.getElementById('reviewSearchInput')?.value || '');
+          alert(`✓ Успешно проверены и обновлены имена для ${updatedCount} учеников!`);
         } catch (err) {
-          alert('Ошибка загрузки имён из ВК: ' + (err.error_msg || err.message));
+          alert('Ошибка обновления имён: ' + (err.error_msg || err.message));
         } finally {
           btn.innerHTML = origText;
           btn.disabled = false;
