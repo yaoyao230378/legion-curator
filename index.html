@@ -516,8 +516,14 @@
             <button data-filter="weak" class="rv-filter-btn px-2.5 py-1 rounded-lg font-semibold bg-rose-50 text-rose-800 hover:bg-rose-100">📉 Слабые / Долги</button>
             <button data-filter="no_vk" class="rv-filter-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">Без VK ID</button>
           </div>
-          <input id="reviewSearchInput" type="text" placeholder="Поиск по имени или ID..." 
-            class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white w-48 focus:w-64 transition-all">
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnApplyDiminutives" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1 shadow-xs" title="Перевести полные имена в тёплые уменьшительные формы (Александр -> Саша, Екатерина -> Катя, Михаил -> Миша)">
+              <span>👶</span>
+              <span>В уменьшительные (Саша)</span>
+            </button>
+            <input id="reviewSearchInput" type="text" placeholder="Поиск по имени или ID..." 
+              class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white w-48 focus:w-64 transition-all">
+          </div>
         </div>
 
         <!-- Таблица учеников: интерактивный чекбокс новенького, баллы, ДЗ -->
@@ -1833,6 +1839,42 @@
 
     const RUSSIAN_SURNAME_SUFFIXES = ['ов', 'ова', 'ев', 'ева', 'ёв', 'ёва', 'ин', 'ина', 'ын', 'ына', 'ский', 'ская', 'цкий', 'цкая', 'ко', 'енко', 'ян', 'ук', 'юк', 'ак', 'як', 'их', 'ых'];
 
+    const RUSSIAN_DIMINUTIVE_NAMES = {
+      'александр': 'Саша', 'александра': 'Саша', 'алексей': 'Лёша', 'анатолий': 'Толя',
+      'андрей': 'Андрей', 'антон': 'Антон', 'арсений': 'Сеня', 'артемий': 'Тёма', 'артём': 'Тёма', 'артем': 'Тёма',
+      'богдан': 'Богдан', 'борис': 'Боря', 'вадим': 'Вадим', 'валентин': 'Валя', 'валентина': 'Валя',
+      'валерий': 'Валера', 'валерия': 'Лера', 'варвара': 'Варя', 'василий': 'Вася', 'василиса': 'Василиса',
+      'вера': 'Вера', 'вероника': 'Ника', 'виктор': 'Витя', 'виктория': 'Вика', 'виталий': 'Виталик',
+      'владимир': 'Вова', 'владислав': 'Влад', 'владислава': 'Влада', 'всеволод': 'Сева', 'вячеслав': 'Слава',
+      'георгий': 'Гоша', 'глеб': 'Глеб', 'григорий': 'Гриша', 'даниил': 'Даня', 'данил': 'Даня', 'данила': 'Даня',
+      'дарья': 'Даша', 'дария': 'Даша', 'денис': 'Денис', 'диана': 'Диана', 'дмитрий': 'Дима',
+      'евгений': 'Женя', 'евгения': 'Женя', 'егор': 'Егор', 'екатерина': 'Катя', 'елена': 'Лена',
+      'елизавета': 'Лиза', 'жанна': 'Жанна', 'захар': 'Захар', 'злата': 'Злата', 'инна': 'Инна', 'ирина': 'Ира',
+      'иван': 'Ваня', 'игорь': 'Игорь', 'илья': 'Илья', 'карина': 'Карина', 'кира': 'Кира', 'кирилл': 'Кирилл',
+      'константин': 'Костя', 'кристина': 'Кристина', 'ксения': 'Ксюша', 'лев': 'Лёва', 'леонид': 'Лёня',
+      'макар': 'Макар', 'максим': 'Максим', 'маргарита': 'Рита', 'марина': 'Марина', 'мария': 'Маша',
+      'марк': 'Марк', 'матвей': 'Матвей', 'милана': 'Милана', 'милена': 'Милена', 'мирослав': 'Мирослав',
+      'мирослава': 'Мира', 'михаил': 'Миша', 'надежда': 'Надя', 'настасья': 'Настя', 'наталья': 'Наташа',
+      'наталия': 'Наташа', 'никита': 'Никита', 'николай': 'Коля', 'оксана': 'Ксюша', 'олег': 'Олег',
+      'олеся': 'Олеся', 'ольга': 'Оля', 'павел': 'Паша', 'петр': 'Петя', 'пётр': 'Петя', 'платон': 'Платон',
+      'полина': 'Полина', 'родион': 'Родион', 'роман': 'Рома', 'ростислав': 'Ростик', 'руслан': 'Руслан',
+      'савелий': 'Савелий', 'светлана': 'Света', 'святослав': 'Слава', 'семен': 'Сёма', 'семён': 'Сёма',
+      'сергей': 'Серёжа', 'снежана': 'Снежана', 'софия': 'Соня', 'софья': 'Соня', 'станислав': 'Стас',
+      'степан': 'Стёпа', 'таисия': 'Тая', 'тамара': 'Тома', 'татьяна': 'Таня', 'тимофей': 'Тима',
+      'тимур': 'Тимур', 'ульяна': 'Ульяна', 'федор': 'Федя', 'фёдор': 'Федя', 'филипп': 'Филя',
+      'эдуард': 'Эдик', 'юлия': 'Юля', 'юрий': 'Юра', 'яна': 'Яна', 'ярослав': 'Ярик', 'ярослава': 'Яся'
+    };
+
+    function toDiminutiveName(rawName) {
+      if (!rawName) return '';
+      const str = String(rawName).trim();
+      const lower = str.toLowerCase();
+      if (RUSSIAN_DIMINUTIVE_NAMES[lower]) {
+        return RUSSIAN_DIMINUTIVE_NAMES[lower];
+      }
+      return str;
+    }
+
     function isRealisticRussianName(name) {
       if (!name || typeof name !== 'string') return false;
       const s = name.trim();
@@ -1853,7 +1895,7 @@
 
     function guessFirstName(raw) {
       const parts = String(raw || '').trim().split(/\s+/).filter(Boolean);
-      if (parts.length <= 1) return parts[0] || raw;
+      if (parts.length <= 1) return toDiminutiveName(parts[0] || raw);
       
       const p0 = parts[0].toLowerCase();
       const p1 = parts[1].toLowerCase();
@@ -1862,11 +1904,12 @@
       const p0IsSurname = RUSSIAN_SURNAME_SUFFIXES.some(sfx => p0.endsWith(sfx));
       const p1IsSurname = RUSSIAN_SURNAME_SUFFIXES.some(sfx => p1.endsWith(sfx));
 
-      if (p0IsSurname && !p1IsSurname) return parts[1];
-      if (KNOWN_RUSSIAN_GIVEN_NAMES.has(p1) && !KNOWN_RUSSIAN_GIVEN_NAMES.has(p0)) return parts[1];
-      if (KNOWN_RUSSIAN_GIVEN_NAMES.has(p0)) return parts[0];
+      let chosen = parts.length === 2 ? parts[0] : parts[1];
+      if (p0IsSurname && !p1IsSurname) chosen = parts[1];
+      else if (KNOWN_RUSSIAN_GIVEN_NAMES.has(p1) && !KNOWN_RUSSIAN_GIVEN_NAMES.has(p0)) chosen = parts[1];
+      else if (KNOWN_RUSSIAN_GIVEN_NAMES.has(p0)) chosen = parts[0];
 
-      return parts.length === 2 ? parts[0] : parts[1]; // "Фамилия Имя Отчество" -> Имя
+      return toDiminutiveName(chosen);
     }
 
     function pickBestStudentName(platformRawName, vkUser) {
@@ -1906,7 +1949,7 @@
     function detectGenderByName(firstName) {
       const name = String(firstName || '').toLowerCase().trim();
       const femaleEndings = ['а', 'я', 'ия', 'ья', 'на', 'та', 'ра', 'ла', 'ка'];
-      const maleExceptions = ['илья', 'никита', 'данила', 'лёва', 'сева', 'миша', 'саша', 'женя', 'слава', 'дима', 'артем', 'артём', 'алексей', 'иван'];
+      const maleExceptions = ['илья', 'никита', 'данила', 'лёва', 'лева', 'сева', 'миша', 'саша', 'женя', 'слава', 'дима', 'артем', 'артём', 'алексей', 'иван', 'ваня', 'паша', 'коля', 'рома', 'костя', 'серёжа', 'сережа', 'вова', 'влад', 'гриша', 'даня', 'стёпа', 'степа', 'федя', 'юра', 'ярик', 'толя', 'валера', 'вася', 'витя', 'лёня', 'леня', 'виталик', 'ростик', 'стас', 'тима', 'филя', 'эдик', 'сёма', 'сема'];
       const femaleExceptions = ['любовь', 'адель', 'мишель', 'николь', 'рашель', 'анель', 'айсель', 'асель', 'кармен', 'руфь'];
       if (femaleExceptions.includes(name)) return 'female';
       if (maleExceptions.includes(name)) return 'male';
@@ -3383,8 +3426,9 @@ function categorizeStudent(s, goodThreshold = 70) {
           .replace(/\{балл_текущий\}/gi, '—');
       }
 
+      const friendlyName = toDiminutiveName(s.name);
       text = text
-        .replaceAll('{имя}', s.name)
+        .replaceAll('{имя}', friendlyName)
         .replaceAll('{балл}', formatScore(curScore))
         .replaceAll('{балл_текущий}', formatScore(curScore))
         .replaceAll('{балл_3}', formatScore(curScore))
@@ -6769,6 +6813,22 @@ function categorizeStudent(s, goodThreshold = 70) {
           renderReviewTable(btn.dataset.filter, document.getElementById('reviewSearchInput').value);
         });
       });
+
+      const dimBtn = document.getElementById('btnApplyDiminutives');
+      if (dimBtn) {
+        dimBtn.addEventListener('click', () => {
+          let convertedCount = 0;
+          state.review.forEach(s => {
+            const dim = toDiminutiveName(s.name);
+            if (dim !== s.name) {
+              s.name = dim;
+              convertedCount++;
+            }
+          });
+          renderReviewTable(getCurrentFilter(), document.getElementById('reviewSearchInput')?.value || '');
+          alert(`✓ Успешно переведено ${convertedCount} имён в дружеские уменьшительные формы (напр. Александр -> Саша, Екатерина -> Катя)!`);
+        });
+      }
 
       document.getElementById('reviewSearchInput').addEventListener('input', e => {
         renderReviewTable(getCurrentFilter(), e.target.value);
