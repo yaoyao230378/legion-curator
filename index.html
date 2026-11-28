@@ -528,6 +528,7 @@
                 <th class="py-2.5 px-3 w-8 text-center">✓</th>
                 <th class="py-2.5 px-3 min-w-[140px]">Имя ученика</th>
                 <th class="py-2.5 px-3 min-w-[190px]">VK ID / Ссылка</th>
+                <th class="py-2.5 px-2 w-24 text-center">Готовность</th>
                 <th class="py-2.5 px-2 w-28 text-center" title="Нажмите, чтобы включить/снять статус новенького с мгновенным пересчетом мотивашки">🆕 Новенький</th>
                 <th class="py-2.5 px-2 w-20 text-center">Входной (Б1)</th>
                 <th id="thProbnikPrev" class="py-2.5 px-2 w-20 text-center">Пробник 2</th>
@@ -3807,7 +3808,7 @@ function categorizeStudent(s, goodThreshold = 70) {
       }
 
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">По выбранному фильтру учеников не найдено</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-400">По выбранному фильтру учеников не найдено</td></tr>`;
         return;
       }
 
@@ -3942,6 +3943,9 @@ function categorizeStudent(s, goodThreshold = 70) {
                   <option value="solid" ${s.midVariant === 'solid' ? 'selected' : ''}>💪 Уверенно</option>
                 </select>
               ` : '<span class="text-slate-300 text-xs">—</span>'}
+            </td>
+            <td class="py-2 px-2 text-center">
+              <button type="button" class="delete-student-btn text-slate-300 hover:text-red-500 font-bold transition text-xs p-1" title="Удалить ученика из таблицы">✕</button>
             </td>
           </tr>
         `;
