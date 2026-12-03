@@ -5286,33 +5286,40 @@ function categorizeStudent(s, goodThreshold = 70) {
         const pool = state.groupMembers || [];
         const qLower = filterVal.toLowerCase().trim();
         const studentObj = state.paymentStudents[idx];
-        let items = pool;
+        let items = pool.map(m => ({
+          ...m,
+          _score: (studentObj && studentObj.name && typeof calculateRelevance === 'function')
+            ? Math.round(calculateRelevance({ name: studentObj.name }, m))
+            : 0
+        }));
         if (qLower) {
-          items = pool.filter(m =>
+          items = items.filter(m =>
             `${m.first_name || ''} ${m.last_name || ''}`.toLowerCase().includes(qLower) ||
             String(m.id).includes(qLower) ||
             (m.domain || '').toLowerCase().includes(qLower)
           );
-        } else if (studentObj && studentObj.name) {
-          items = [...pool].sort((a, b) => {
-            const sa = typeof calculateRelevance === 'function' ? calculateRelevance({ name: studentObj.name }, a) : 0;
-            const sb = typeof calculateRelevance === 'function' ? calculateRelevance({ name: studentObj.name }, b) : 0;
-            if (sb !== sa) return sb - sa;
-            return (a.last_name || '').localeCompare(b.last_name || '', 'ru');
-          });
         }
+        items.sort((a, b) => {
+          if (b._score !== a._score) return b._score - a._score;
+          return (a.last_name || '').localeCompare(b.last_name || '', 'ru');
+        });
         if (!items.length) {
           listEl.innerHTML = '<div class="p-2 text-center text-slate-400">Никого не найдено. Проверьте токен в Шаге 1.</div>';
           return;
         }
-        listEl.innerHTML = items.slice(0, 60).map(m => `
+        listEl.innerHTML = items.slice(0, 60).map(m => {
+          const badge = m._score >= 70
+            ? `<span class="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded ml-1 shrink-0">🎯 ${m._score}%</span>`
+            : (m._score >= 30 ? `<span class="text-[10px] bg-amber-100 text-amber-800 font-semibold px-1.5 py-0.5 rounded ml-1 shrink-0">${m._score}%</span>` : '');
+          return `
           <button type="button" class="payment-picker-item w-full text-left px-2 py-1.5 rounded-lg hover:bg-amber-50 flex items-center justify-between transition" data-pick-idx="${idx}" data-vkid="${m.id}" data-sex="${m.sex || 0}">
             <div class="truncate">
               <span class="font-semibold text-slate-800">${escapeHtml((m.first_name || '') + ' ' + (m.last_name || ''))}</span>
               <span class="text-[10px] text-slate-400 block">${m.domain ? '@' + escapeHtml(m.domain) : 'id' + m.id}</span>
             </div>
-          </button>
-        `).join('');
+            ${badge}
+          </button>`;
+        }).join('');
 
         listEl.querySelectorAll('.payment-picker-item').forEach(itemBtn => {
           itemBtn.addEventListener('click', () => {
@@ -5341,8 +5348,16 @@ function categorizeStudent(s, goodThreshold = 70) {
           if (!dd) return;
           const wasHidden = dd.classList.contains('hidden');
           document.querySelectorAll('.payment-picker-dropdown').forEach(d => d.classList.add('hidden'));
+          tbody.querySelectorAll('tr').forEach(tr => { tr.style.zIndex = ''; tr.style.position = ''; tr.style.opacity = ''; });
           if (!wasHidden) return;
 
+          const parentTr = btn.closest('tr');
+          if (parentTr) {
+            parentTr.style.position = 'relative';
+            parentTr.style.zIndex = '90';
+            parentTr.style.opacity = '1';
+          }
+          dd.style.zIndex = '100';
           dd.classList.remove('hidden');
           const listEl = dd.querySelector('.payment-picker-list');
           if ((!state.groupMembers || !state.groupMembers.length) && state.token) {
@@ -5377,6 +5392,8 @@ function categorizeStudent(s, goodThreshold = 70) {
           const idx = parseInt(btn.dataset.pickIdx, 10);
           const dd = document.getElementById(`payment-picker-dropdown-${idx}`);
           if (dd) dd.classList.add('hidden');
+          const parentTr = btn.closest('tr');
+          if (parentTr) { parentTr.style.zIndex = ''; parentTr.style.position = ''; parentTr.style.opacity = ''; }
         });
       });
 
