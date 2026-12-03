@@ -5973,11 +5973,23 @@ function categorizeStudent(s, goodThreshold = 70) {
           resumeBroadcastBtn.classList.add('hidden');
           stopBroadcastBtn.classList.add('hidden');
 
+          const failedCards = state.paymentCards.filter(c => c.status === 'error');
           const statusEl = document.getElementById('paymentLiveStatus');
           if (statusEl) {
-            statusEl.textContent = `Завершено: отправлено ${state.paymentBroadcast.sent}, ошибок ${state.paymentBroadcast.errors}`;
+            let errHtml = '';
+            if (failedCards.length) {
+              const items = failedCards.map(c => {
+                const nm = escapeHtml(c.student.name || `id${c.student.vkId || '?'}`);
+                const er = escapeHtml(c.error || 'Неизвестная ошибка');
+                const lnk = c.student.vkId ? ` (<a href="https://vk.com/gim${state.groupId || ''}?sel=${c.student.vkId}" target="_blank" class="underline text-amber-300">открыть ВК</a>)` : '';
+                return `• ${nm}: ${er}${lnk}`;
+              }).join('<br>');
+              errHtml = `<div class="mt-2 text-rose-300 text-xs font-sans space-y-0.5">${items}</div>`;
+            }
+            statusEl.innerHTML = `Завершено: отправлено ${state.paymentBroadcast.sent}, ошибок ${state.paymentBroadcast.errors}${errHtml}`;
           }
-          alert(`Рассылка по оплатам завершена!\nУспешно отправлено: ${state.paymentBroadcast.sent}\nОшибок: ${state.paymentBroadcast.errors}`);
+          const errSummary = failedCards.length ? '\n\nОшибки:\n' + failedCards.map(c => `• ${c.student.name || c.student.vkId}: ${c.error}`).join('\n') : '';
+          alert(`Рассылка по оплатам завершена!\nУспешно отправлено: ${state.paymentBroadcast.sent}\nОшибок: ${state.paymentBroadcast.errors}${errSummary}`);
         });
       }
 
@@ -6029,7 +6041,7 @@ function categorizeStudent(s, goodThreshold = 70) {
         let statusBadge = '<span class="badge bg-slate-100 text-slate-600 text-[10px]">Ожидает</span>';
         if (c.status === 'sending') statusBadge = '<span class="badge bg-amber-100 text-amber-800 text-[10px] animate-pulse">Отправка...</span>';
         else if (c.status === 'sent') statusBadge = '<span class="badge bg-emerald-100 text-emerald-800 text-[10px]">✓ Отправлено</span>';
-        else if (c.status === 'error') statusBadge = `<span class="badge bg-rose-100 text-rose-800 text-[10px]" title="${escapeHtml(c.error || '')}">✕ Ошибка</span>`;
+        else if (c.status === 'error') statusBadge = `<span class="badge bg-rose-100 text-rose-800 text-[10px]" title="${escapeHtml(c.error || '')}">✕ Ошибка: ${escapeHtml(c.error || '')}</span>`;
 
         html += `
           <div class="border border-slate-200 rounded-xl p-3 bg-white space-y-2 shadow-2xs">
