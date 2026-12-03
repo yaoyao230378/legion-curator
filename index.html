@@ -5213,9 +5213,20 @@ function categorizeStudent(s, goodThreshold = 70) {
               <div class="font-bold text-slate-900 leading-tight">${escapeHtml(s.name || (s.vkId ? `Без имени (id${s.vkId})` : 'Без имени'))}</div>
               <div class="text-[10px] text-slate-400">${isPaid ? 'Оплата подтверждена' : 'Ожидает продления'}</div>
             </td>
-            <td class="py-2.5 px-3">
-              <div class="flex items-center space-x-1.5">
-                <input type="text" data-edit-idx="${idx}" value="${escapeHtml(s.vkRaw || (s.vkId ? 'id' + s.vkId : ''))}" placeholder="Вставьте ID или ссылку на VK..." class="payment-id-input px-2 py-1 text-xs font-mono rounded border ${isLost ? 'border-red-400 bg-white ring-1 ring-red-300' : 'border-slate-300 bg-white/80'} focus:ring-2 focus:ring-amber-500 outline-none w-full max-w-[210px]">
+            <td class="py-2.5 px-3 relative">
+              <div class="flex items-center max-w-[240px]">
+                <input type="text" data-edit-idx="${idx}" value="${escapeHtml(s.vkRaw || (s.vkId ? 'id' + s.vkId : ''))}" placeholder="ID или выберите →" class="payment-id-input flex-1 px-2 py-1 text-xs font-mono rounded-l border ${isLost ? 'border-red-400 bg-white ring-1 ring-red-300' : 'border-slate-300 bg-white/80'} focus:ring-2 focus:ring-amber-500 outline-none w-full min-w-[140px]">
+                <button type="button" data-pick-idx="${idx}" class="payment-picker-toggle-btn px-2 py-1 bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 border border-l-0 border-slate-300 rounded-r text-xs text-slate-600 font-bold transition flex items-center gap-0.5 shrink-0" title="Выбрать другого участника из группы ВК">
+                  <span>👥</span><span class="text-[9px]">▼</span>
+                </button>
+              </div>
+              <div id="payment-picker-dropdown-${idx}" class="payment-picker-dropdown hidden absolute left-2 right-2 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 p-2 max-h-64 overflow-hidden flex flex-col min-w-[250px]">
+                <div class="pb-1.5 border-b border-slate-100 flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-700">Участники / диалоги ВК:</span>
+                  <button type="button" class="payment-picker-close-btn text-slate-400 hover:text-slate-600 text-xs px-1" data-pick-idx="${idx}">✕</button>
+                </div>
+                <input type="text" placeholder="🔍 Поиск по имени или ID..." class="payment-picker-filter-input my-1.5 px-2 py-1 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500" data-pick-idx="${idx}">
+                <div class="payment-picker-list overflow-y-auto space-y-1 pr-1 flex-1 text-xs" data-pick-idx="${idx}"></div>
               </div>
               <div class="mt-0.5">${dialogLink}</div>
             </td>
@@ -5270,6 +5281,112 @@ function categorizeStudent(s, goodThreshold = 70) {
           renderPaymentTable();
         });
       });
+
+      const fillPaymentPickerList = (listEl, idx, filterVal = '') => {
+        const pool = state.groupMembers || [];
+        const qLower = filterVal.toLowerCase().trim();
+        const studentObj = state.paymentStudents[idx];
+        let items = pool;
+        if (qLower) {
+          items = pool.filter(m =>
+            `${m.first_name || ''} ${m.last_name || ''}`.toLowerCase().includes(qLower) ||
+            String(m.id).includes(qLower) ||
+            (m.domain || '').toLowerCase().includes(qLower)
+          );
+        } else if (studentObj && studentObj.name) {
+          items = [...pool].sort((a, b) => {
+            const sa = typeof calculateRelevance === 'function' ? calculateRelevance({ name: studentObj.name }, a) : 0;
+            const sb = typeof calculateRelevance === 'function' ? calculateRelevance({ name: studentObj.name }, b) : 0;
+            if (sb !== sa) return sb - sa;
+            return (a.last_name || '').localeCompare(b.last_name || '', 'ru');
+          });
+        }
+        if (!items.length) {
+          listEl.innerHTML = '<div class="p-2 text-center text-slate-400">Никого не найдено. Проверьте токен в Шаге 1.</div>';
+          return;
+        }
+        listEl.innerHTML = items.slice(0, 60).map(m => `
+          <button type="button" class="payment-picker-item w-full text-left px-2 py-1.5 rounded-lg hover:bg-amber-50 flex items-center justify-between transition" data-pick-idx="${idx}" data-vkid="${m.id}" data-sex="${m.sex || 0}">
+            <div class="truncate">
+              <span class="font-semibold text-slate-800">${escapeHtml((m.first_name || '') + ' ' + (m.last_name || ''))}</span>
+              <span class="text-[10px] text-slate-400 block">${m.domain ? '@' + escapeHtml(m.domain) : 'id' + m.id}</span>
+            </div>
+          </button>
+        `).join('');
+
+        listEl.querySelectorAll('.payment-picker-item').forEach(itemBtn => {
+          itemBtn.addEventListener('click', () => {
+            const pIdx = parseInt(itemBtn.dataset.pickIdx, 10);
+            const newId = parseInt(itemBtn.dataset.vkid, 10);
+            const newSex = parseInt(itemBtn.dataset.sex || '0', 10);
+            const st = state.paymentStudents[pIdx];
+            if (st && newId) {
+              st.vkId = newId;
+              st.vkRaw = `https://vk.com/id${newId}`;
+              st.canWrite = true;
+              st.checked = true;
+              if (newSex) st.sex = newSex;
+              renderPaymentTable();
+              syncOpenPaymentCards();
+            }
+          });
+        });
+      };
+
+      tbody.querySelectorAll('.payment-picker-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const idx = parseInt(btn.dataset.pickIdx, 10);
+          const dd = document.getElementById(`payment-picker-dropdown-${idx}`);
+          if (!dd) return;
+          const wasHidden = dd.classList.contains('hidden');
+          document.querySelectorAll('.payment-picker-dropdown').forEach(d => d.classList.add('hidden'));
+          if (!wasHidden) return;
+
+          dd.classList.remove('hidden');
+          const listEl = dd.querySelector('.payment-picker-list');
+          if ((!state.groupMembers || !state.groupMembers.length) && state.token) {
+            listEl.innerHTML = '<div class="p-2 text-center text-slate-400">⏳ Загрузка участников группы...</div>';
+            await verifyPaymentDialogsInVk();
+            if ((!state.groupMembers || !state.groupMembers.length) && state.groupId) {
+              try {
+                const memRes = await callVkApi('groups.getMembers', {
+                  group_id: String(Math.abs(state.groupId)),
+                  count: 200,
+                  fields: 'first_name,last_name,sex,domain'
+                });
+                if (memRes && memRes.items) {
+                  state.groupMembers = memRes.items;
+                  state.groupMembersLoaded = true;
+                }
+              } catch (eM) {}
+            }
+          }
+          const ddAfter = document.getElementById(`payment-picker-dropdown-${idx}`);
+          if (ddAfter) {
+            ddAfter.classList.remove('hidden');
+            fillPaymentPickerList(ddAfter.querySelector('.payment-picker-list'), idx);
+            const fInp = ddAfter.querySelector('.payment-picker-filter-input');
+            if (fInp) fInp.focus();
+          }
+        });
+      });
+
+      tbody.querySelectorAll('.payment-picker-close-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.pickIdx, 10);
+          const dd = document.getElementById(`payment-picker-dropdown-${idx}`);
+          if (dd) dd.classList.add('hidden');
+        });
+      });
+
+      tbody.querySelectorAll('.payment-picker-filter-input').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const idx = parseInt(inp.dataset.pickIdx, 10);
+          const dd = document.getElementById(`payment-picker-dropdown-${idx}`);
+          if (dd) fillPaymentPickerList(dd.querySelector('.payment-picker-list'), idx, e.target.value);
+        });
+      });
     }
 
     function buildPaymentMessage(template, student) {
@@ -5314,12 +5431,22 @@ function categorizeStudent(s, goodThreshold = 70) {
 
         const convoIds = new Set();
         try {
-          const convRes = await callVkApi('messages.getConversations', { count: 200 });
+          const convRes = await callVkApi('messages.getConversations', { count: 200, extended: 1 });
           if (convRes && convRes.items) {
             convRes.items.forEach(c => {
               const peer = c.conversation && c.conversation.peer;
               if (peer && peer.type === 'user') convoIds.add(peer.id);
             });
+            if ((!state.groupMembers || !state.groupMembers.length) && convRes.profiles && convRes.profiles.length) {
+              state.groupMembers = convRes.profiles.map(p => ({
+                id: p.id,
+                first_name: p.first_name || '',
+                last_name: p.last_name || '',
+                domain: p.domain || '',
+                sex: p.sex || 0
+              }));
+              state.groupMembersLoaded = true;
+            }
           }
         } catch (eConv) {
           console.warn('verifyPaymentDialogsInVk getConversations:', eConv);
