@@ -5191,7 +5191,7 @@ function categorizeStudent(s, goodThreshold = 70) {
               <input type="checkbox" data-idx="${idx}" class="payment-student-cb rounded text-amber-600 h-4 w-4 cursor-pointer" ${s.checked ? 'checked' : ''}>
             </td>
             <td class="py-2.5 px-3">
-              <div class="font-bold text-slate-900 leading-tight">${escapeHtml(s.name || 'Ученик')}</div>
+              <div class="font-bold text-slate-900 leading-tight">${escapeHtml(s.name || (s.vkId ? `Без имени (id${s.vkId})` : 'Без имени'))}</div>
               <div class="text-[10px] text-slate-400">${isPaid ? 'Оплата подтверждена' : 'Ожидает продления'}</div>
             </td>
             <td class="py-2.5 px-3">
@@ -5217,6 +5217,7 @@ function categorizeStudent(s, goodThreshold = 70) {
           if (state.paymentStudents[i]) {
             state.paymentStudents[i].checked = e.target.checked;
             renderPaymentTable();
+            syncOpenPaymentCards();
           }
         });
       });
@@ -5227,6 +5228,7 @@ function categorizeStudent(s, goodThreshold = 70) {
           const i = parseInt(e.target.dataset.removeIdx, 10);
           state.paymentStudents.splice(i, 1);
           renderPaymentTable();
+          syncOpenPaymentCards();
         });
       });
 
@@ -5251,27 +5253,148 @@ function categorizeStudent(s, goodThreshold = 70) {
       });
     }
 
+    function buildPaymentMessage(template, student) {
+      const rawName = (student && student.name ? student.name : '').trim();
+      const firstName = rawName ? guessFirstName(rawName) : '';
+      if (!firstName || /^nvg-\d+$/i.test(firstName) || /^ученик(\s+\d+)?$/i.test(firstName)) {
+        const cleaned = template
+          .replace(/,\s*\{имя\}/gi, '')
+          .replace(/\{имя\},?\s*/gi, '');
+        return formatMessageWithGenderTags(cleaned, '', student ? (student.sex || 0) : 0);
+      }
+      return formatMessageWithGenderTags(template, firstName, student ? (student.sex || 0) : 0);
+    }
+
+    function syncOpenPaymentCards() {
+      const sec = document.getElementById('paymentCardsSection');
+      if (!sec || sec.classList.contains('hidden')) return;
+      const msgInput = document.getElementById('paymentMessageText');
+      const template = (msgInput ? msgInput.value : '').trim() || DEFAULT_PAYMENT_MSG;
+      const checked = state.paymentStudents.filter(s => s.checked && s.vkId);
+      state.paymentCards = checked.map(s => ({
+        student: s,
+        message: buildPaymentMessage(template, s),
+        status: 'idle',
+        error: null
+      }));
+      renderPaymentCardsList();
+    }
+
+    async function autoFillMissingPaymentNames() {
+      if (!state.token || !state.paymentStudents || !state.paymentStudents.length) return;
+      const need = state.paymentStudents.filter(s => s.vkId && !s.name);
+      if (!need.length) return;
+      try {
+        const ids = need.map(s => s.vkId);
+        let updated = false;
+        for (let i = 0; i < ids.length; i += 200) {
+          const chunk = ids.slice(i, i + 200);
+          const users = await callVkApi('users.get', { user_ids: chunk.join(','), fields: 'first_name,last_name,sex' });
+          if (users && users.length) {
+            const uMap = new Map();
+            users.forEach(u => uMap.set(u.id, u));
+            need.forEach(s => {
+              const u = uMap.get(s.vkId);
+              if (u) {
+                s.name = `${u.first_name} ${u.last_name}`.trim();
+                s.sex = u.sex || 0;
+                updated = true;
+              }
+            });
+          }
+        }
+        if (updated) {
+          renderPaymentTable();
+          syncOpenPaymentCards();
+        }
+      } catch (e) {
+        console.warn('Auto-fill payment names skipped:', e);
+      }
+    }
+
+    function detectPaymentColumns(rows) {
+      const firstRow = (rows[0] || []).map(h => String(h || '').trim().toLowerCase());
+      const hasHeaderWords = firstRow.some(h =>
+        /^(имя|фио|ученик|группа|статус|оплата|vk|вк|телефон|почта|email|ссылка)/.test(h) ||
+        h.includes('статус оплат') || h.includes('ссылка на вк')
+      ) && !firstRow.some(h => /^nvg-\d+$/.test(h) || h.includes('vk.com/') || h === 'оплачено' || h === 'ожидается');
+
+      const startIdx = hasHeaderWords ? 1 : 0;
+      let nameCol = hasHeaderWords ? firstRow.findIndex(h => h.includes('имя') || h.includes('фио') || h.includes('ученик')) : -1;
+      let vkCol = hasHeaderWords ? firstRow.findIndex(h => h.includes('vk') || h.includes('вк') || h.includes('ссылк') || h.includes('профил')) : -1;
+      let statusCol = hasHeaderWords ? firstRow.findIndex(h => h.includes('статус') || h.includes('оплат') || h.includes('состояни')) : -1;
+
+      const sampleRows = rows.slice(startIdx, Math.min(rows.length, startIdx + 25));
+      const maxCols = sampleRows.reduce((m, r) => Math.max(m, (r || []).length), 0);
+
+      if (vkCol === -1) {
+        let bestCol = -1, bestScore = 0;
+        for (let c = 0; c < maxCols; c++) {
+          let hits = 0;
+          sampleRows.forEach(r => {
+            const v = String((r && r[c]) || '').toLowerCase();
+            if (v.includes('vk.com/') || v.includes('vk.ru/') || /^id\d{5,12}$/.test(v.trim())) hits++;
+          });
+          if (hits > bestScore) { bestScore = hits; bestCol = c; }
+        }
+        vkCol = bestCol;
+      }
+
+      if (statusCol === -1) {
+        let bestCol = -1, bestScore = 0;
+        for (let c = 0; c < maxCols; c++) {
+          let hits = 0;
+          sampleRows.forEach(r => {
+            const v = String((r && r[c]) || '').trim().toLowerCase();
+            if (v === 'оплачено' || v === 'ожидается' || v.includes('оплач') || v.includes('ожидает')) hits++;
+          });
+          if (hits > bestScore) { bestScore = hits; bestCol = c; }
+        }
+        statusCol = bestCol;
+      }
+
+      if (nameCol === -1) {
+        let bestCol = -1, bestScore = -1;
+        for (let c = 0; c < maxCols; c++) {
+          if (c === vkCol || c === statusCol) continue;
+          const vals = sampleRows.map(r => String((r && r[c]) || '').trim()).filter(Boolean);
+          if (!vals.length) continue;
+          const freq = new Map();
+          vals.forEach(v => freq.set(v, (freq.get(v) || 0) + 1));
+          const maxFreq = Math.max(...freq.values());
+          if (vals.length >= 3 && maxFreq / vals.length > 0.55) continue;
+
+          let nameHits = 0;
+          vals.forEach(v => {
+            const low = v.toLowerCase();
+            if (/^nvg-\d+$/i.test(low)) return;
+            if (low.includes('@') || low.includes('http') || /^\d+$/.test(low) || /^(true|false|есть|-)$/i.test(low)) return;
+            if (/^\d{4}-\d{2}-\d{2}/.test(low)) return;
+            if (/[а-яёa-z]{2,}/i.test(v)) nameHits++;
+          });
+          if (nameHits > bestScore) { bestScore = nameHits; bestCol = c; }
+        }
+        nameCol = bestCol !== -1 ? bestCol : (maxCols > 1 ? 1 : 0);
+      }
+
+      return { startIdx, nameCol, vkCol, statusCol };
+    }
+
     function parsePaymentData(rows) {
-      if (!rows || rows.length < 2) return;
-      const headers = rows[0].map(h => String(h || '').trim().toLowerCase());
-
-      let nameCol = headers.findIndex(h => h.includes('имя') || h.includes('фио') || h.includes('ученик'));
-      let vkCol = headers.findIndex(h => h.includes('vk') || h.includes('вк') || h.includes('ссылк') || h.includes('профил'));
-      let statusCol = headers.findIndex(h => h.includes('статус') || h.includes('оплат') || h.includes('состояни'));
-
-      if (nameCol === -1) nameCol = 0;
-      if (vkCol === -1) vkCol = 1;
+      if (!rows || rows.length === 0) return;
+      const { startIdx, nameCol, vkCol, statusCol } = detectPaymentColumns(rows);
 
       state.paymentStudents = [];
       let total = 0;
       let pending = 0;
       let paid = 0;
 
-      for (let i = 1; i < rows.length; i++) {
+      for (let i = startIdx; i < rows.length; i++) {
         const row = rows[i];
         if (!row || row.length === 0) continue;
-        const name = String(row[nameCol] || '').trim();
-        const vkRaw = String(row[vkCol] || '').trim();
+        const rawNameVal = nameCol !== -1 ? String(row[nameCol] || '').trim() : '';
+        const name = /^nvg-\d+$/i.test(rawNameVal) ? '' : rawNameVal;
+        const vkRaw = vkCol !== -1 ? String(row[vkCol] || '').trim() : '';
         const statusRaw = statusCol !== -1 ? String(row[statusCol] || '').trim() : 'Ожидается';
 
         if (!name && !vkRaw) continue;
@@ -5286,11 +5409,11 @@ function categorizeStudent(s, goodThreshold = 70) {
         if (m) vkId = parseInt(m[1], 10);
 
         state.paymentStudents.push({
-          name: name || `Ученик ${i}`,
+          name: name,
           vkRaw: vkRaw,
           vkId: vkId,
-          statusRaw: statusRaw,
-          checked: !isPaid && !!vkId, // auto-check only those who haven't paid and have VK ID
+          statusRaw: statusRaw || 'Ожидается',
+          checked: !isPaid && !!vkId,
           sex: 0
         });
       }
@@ -5300,6 +5423,8 @@ function categorizeStudent(s, goodThreshold = 70) {
       document.getElementById('paymentPaidRows').textContent = paid;
 
       renderPaymentTable();
+      syncOpenPaymentCards();
+      autoFillMissingPaymentNames();
     }
 
     function setupPaymentMode() {
@@ -5664,8 +5789,7 @@ function categorizeStudent(s, goodThreshold = 70) {
           }
           const template = (msgInput ? msgInput.value : '').trim() || DEFAULT_PAYMENT_MSG;
           state.paymentCards = checked.map(s => {
-            const firstName = (s.name || '').split(/\s+/)[0] || 'Ученик';
-            const msg = formatMessageWithGenderTags(template, firstName, s.sex || 0);
+            const msg = buildPaymentMessage(template, s);
             return {
               student: s,
               message: msg,
@@ -5686,6 +5810,11 @@ function categorizeStudent(s, goodThreshold = 70) {
           const raw = prompt('Вставьте скопированные строки из Google Таблиц (Ctrl+V) или ссылки/ID должников по одной на строку:');
           if (!raw) return;
           const lines = raw.split(/[\r\n]+/).map(s => s.trim()).filter(Boolean);
+          if (lines.some(l => l.includes(',') && (l.includes('vk.com') || l.includes('Оплачено') || l.includes('Ожидается')))) {
+            const csvRows = lines.map(l => l.split(',').map(c => c.trim()));
+            parsePaymentData(csvRows);
+            return;
+          }
           let added = 0;
           lines.forEach(line => {
             // Check if line has tab-separated columns from Google Sheets (e.g., Name 	 VK 	 Status)
@@ -5749,8 +5878,7 @@ function categorizeStudent(s, goodThreshold = 70) {
           // Auto-generate cards if not generated or count mismatch
           const template = (msgInput ? msgInput.value : '').trim() || DEFAULT_PAYMENT_MSG;
           state.paymentCards = checked.map(s => {
-            const firstName = (s.name || '').split(/\s+/)[0] || 'Ученик';
-            const msg = formatMessageWithGenderTags(template, firstName, s.sex || 0);
+            const msg = buildPaymentMessage(template, s);
             return {
               student: s,
               message: msg,
@@ -5890,7 +6018,7 @@ function categorizeStudent(s, goodThreshold = 70) {
         html += `
           <div class="border border-slate-200 rounded-xl p-3 bg-white space-y-2 shadow-2xs">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-bold text-slate-800">${escapeHtml(c.student.name)} (ID: ${c.student.vkId || '—'})</span>
+              <span class="font-bold text-slate-800">${escapeHtml(c.student.name || `Ученик id${c.student.vkId || ''}`)} (ID: ${c.student.vkId || '—'})</span>
               ${statusBadge}
             </div>
             <textarea data-card-idx="${idx}" class="payment-card-msg w-full p-2 border border-slate-200 rounded-lg text-xs font-sans leading-relaxed focus:ring-1 focus:ring-amber-500 outline-none" rows="2">${escapeHtml(c.message)}</textarea>
