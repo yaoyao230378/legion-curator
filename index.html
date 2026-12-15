@@ -3047,13 +3047,22 @@
       }
 
       const cols = [];
+      const maxStudentCols = grid.slice(firstStudentRow).reduce((m, r) => Math.max(m, (r || []).length), 0);
       if (firstStudentRow > 0) {
-        const header = grid[0] || [];
-        const maxCols = (grid[firstStudentRow] && grid[firstStudentRow].length > 1) ? grid[firstStudentRow].length : header.length;
-        const limit = Math.min(header.length, maxCols);
+        const headerRows = grid.slice(0, firstStudentRow);
+        const maxHeaderCols = headerRows.reduce((m, r) => Math.max(m, (r || []).length), 0);
+        const limit = Math.max(maxHeaderCols, maxStudentCols);
         for (let c = 1; c < limit; c++) {
-          const h = String(header[c] || '').trim();
-          if (h) cols.push({ index: c, header: h, label: h.replace(/^Урок\s*№?\s*\d+\s*/i, '').trim() || h });
+          const parts = headerRows
+            .map(r => String((r && r[c]) || '').trim())
+            .filter(Boolean);
+          const h = parts.join(' ').trim();
+          const hasStudentData = grid.slice(firstStudentRow).some(r => r && String(r[c] || '').trim() !== '');
+          if (h || hasStudentData) {
+            const hdr = h || `Колонка ${c}`;
+            const lbl = hdr.replace(/^Урок\s*№?\s*\d+\s*/i, '').trim() || hdr;
+            cols.push({ index: c, header: hdr, label: lbl });
+          }
         }
       } else if (grid[firstStudentRow] && grid[firstStudentRow].length > 1) {
         // Таблица скопирована без шапки (firstStudentRow === 0): создаем синтетические колонки для 20 полей
@@ -3658,15 +3667,31 @@ function categorizeStudent(s, goodThreshold = 70) {
             }
           } else {
             // Ищем колонку Пробника для текущего блока (Блоки 2..9)
-            const re = new RegExp('пробник\\s*№?\\s*' + curBlock + '|пробник\\s*№?\\s*' + (curBlock - 1), 'i');
-            const pIdx = b.cols.findIndex(c => re.test(c.header));
+            const reExact = new RegExp('пробник\\s*№?\\s*' + curBlock + '(?:[^\\d]|$)', 'i');
+            const rePrev = new RegExp('пробник\\s*№?\\s*' + (curBlock - 1) + '(?:[^\\d]|$)', 'i');
+            let pIdx = b.cols.findIndex(c => reExact.test(c.header));
+            if (pIdx < 0) pIdx = b.cols.findIndex(c => rePrev.test(c.header));
             if (pIdx >= 0) {
               defIdx = pIdx;
             } else if (cand.length) {
               defIdx = cand[cand.length - 1].i;
             } else {
-              const col3Idx = b.cols.findIndex(c => c.index === 3);
-              defIdx = col3Idx >= 0 ? col3Idx : (b.cols.length > 2 ? 2 : 0);
+              // Автопоиск столбца с наибольшим количеством вторичных баллов ("46 б.", "70 б.") в строках учеников
+              let bestScoreCol = -1, bestHits = 0;
+              b.cols.forEach((colObj, ci) => {
+                let hits = 0;
+                (b.students || []).forEach(st => {
+                  const val = String((st.row && st.row[colObj.index]) || '');
+                  if (/\d+\s*б\.?/i.test(val)) hits++;
+                });
+                if (hits > bestHits) { bestHits = hits; bestScoreCol = ci; }
+              });
+              if (bestScoreCol >= 0) {
+                defIdx = bestScoreCol;
+              } else {
+                const col3Idx = b.cols.findIndex(c => c.index === 3);
+                defIdx = col3Idx >= 0 ? col3Idx : (b.cols.length > 2 ? 2 : 0);
+              }
             }
           }
         }
