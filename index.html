@@ -2984,9 +2984,16 @@
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const table = doc.querySelector('table');
       if (!table) return null;
-      return [...table.querySelectorAll('tr')].map(tr => 
-        [...tr.querySelectorAll('td,th')].map(td => td.textContent.replace(/\s+/g, ' ').trim())
-      );
+      return [...table.querySelectorAll('tr')].map(tr => {
+        const row = [];
+        [...tr.querySelectorAll('td,th')].forEach(td => {
+          const val = td.textContent.replace(/\s+/g, ' ').trim();
+          const span = Math.max(1, parseInt(td.getAttribute('colspan') || '1', 10) || 1);
+          row.push(val);
+          for (let k = 1; k < span; k++) row.push('');
+        });
+        return row;
+      });
     }
 
     function gridFromText(text) {
@@ -3667,31 +3674,37 @@ function categorizeStudent(s, goodThreshold = 70) {
             }
           } else {
             // Ищем колонку Пробника для текущего блока (Блоки 2..9)
+            const countScoreHits = (colCi) => {
+              if (colCi < 0 || !b.cols[colCi]) return 0;
+              const rawIdx = b.cols[colCi].index;
+              let hits = 0;
+              (b.students || []).forEach(st => {
+                const val = String((st.row && st.row[rawIdx]) || '');
+                if (/\d+\s*(?:б\.?|балл)/i.test(val)) hits++;
+              });
+              return hits;
+            };
+
+            let bestScoreCol = -1, bestHits = 0;
+            b.cols.forEach((_, ci) => {
+              const h = countScoreHits(ci);
+              if (h > bestHits) { bestHits = h; bestScoreCol = ci; }
+            });
+
             const reExact = new RegExp('пробник\\s*№?\\s*' + curBlock + '(?:[^\\d]|$)', 'i');
             const rePrev = new RegExp('пробник\\s*№?\\s*' + (curBlock - 1) + '(?:[^\\d]|$)', 'i');
             let pIdx = b.cols.findIndex(c => reExact.test(c.header));
             if (pIdx < 0) pIdx = b.cols.findIndex(c => rePrev.test(c.header));
-            if (pIdx >= 0) {
+
+            if (pIdx >= 0 && (countScoreHits(pIdx) > 0 || bestHits === 0)) {
               defIdx = pIdx;
-            } else if (cand.length) {
+            } else if (bestScoreCol >= 0) {
+              defIdx = bestScoreCol;
+            } else if (cand.length && (countScoreHits(cand[cand.length - 1].i) > 0 || bestHits === 0)) {
               defIdx = cand[cand.length - 1].i;
             } else {
-              // Автопоиск столбца с наибольшим количеством вторичных баллов ("46 б.", "70 б.") в строках учеников
-              let bestScoreCol = -1, bestHits = 0;
-              b.cols.forEach((colObj, ci) => {
-                let hits = 0;
-                (b.students || []).forEach(st => {
-                  const val = String((st.row && st.row[colObj.index]) || '');
-                  if (/\d+\s*б\.?/i.test(val)) hits++;
-                });
-                if (hits > bestHits) { bestHits = hits; bestScoreCol = ci; }
-              });
-              if (bestScoreCol >= 0) {
-                defIdx = bestScoreCol;
-              } else {
-                const col3Idx = b.cols.findIndex(c => c.index === 3);
-                defIdx = col3Idx >= 0 ? col3Idx : (b.cols.length > 2 ? 2 : 0);
-              }
+              const col3Idx = b.cols.findIndex(c => c.index === 3);
+              defIdx = col3Idx >= 0 ? col3Idx : (b.cols.length > 2 ? 2 : 0);
             }
           }
         }
@@ -3772,7 +3785,7 @@ function categorizeStudent(s, goodThreshold = 70) {
           // Баллы
           let s1 = s1Match ? (extractProbnikScore(s1Match.row[col1]) ?? pctToScore(cellPct(s1Match.row, col1))) : null;
           let s2 = s2Match ? (extractProbnikScore(s2Match.row[col2]) ?? pctToScore(cellPct(s2Match.row, col2))) : null;
-          let s3 = extractProbnikScore(s3Item.row[col3]);
+          let s3 = extractProbnikScore(s3Item.row[col3]) ?? pctToScore(cellPct(s3Item.row, col3));
 
           // Для 1-го блока входной пробник и является текущим пробником блока!
           if (curBlock === 1) {
