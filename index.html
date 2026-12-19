@@ -606,18 +606,72 @@
               </p>
 
               <!-- Прикрепление фото/мема к рассылке мотивашек -->
-              <div class="bg-white/5 p-3 rounded-xl border border-white/10 text-xs mb-4 space-y-2">
-                <div class="flex items-center justify-between">
+              <div class="bg-white/5 p-3 rounded-xl border border-white/10 text-xs mb-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
                   <span class="font-semibold text-slate-200 flex items-center space-x-1.5">
                     <span>🖼️</span>
                     <span>Прикрепить мем / фото:</span>
                   </span>
-                  <button id="clearProbnikAttachmentBtn" type="button" class="text-rose-400 hover:text-rose-300 text-[11px] hidden">✕ Убрать</button>
+                  <div class="flex items-center bg-black/40 rounded-lg p-0.5 border border-white/10 text-[11px]">
+                    <button id="probnikAttModeSingleBtn" type="button" class="px-2 py-0.5 rounded-md font-semibold bg-indigo-600 text-white transition">Одна всем</button>
+                    <button id="probnikAttModePerTierBtn" type="button" class="px-2 py-0.5 rounded-md font-semibold text-slate-300 hover:text-white transition">По категориям</button>
+                  </div>
                 </div>
-                <div class="space-y-1.5">
+
+                <!-- Режим 1: Одна картинка для всех -->
+                <div id="probnikSingleAttachmentWrap" class="space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] text-slate-400">Общая картинка для всей рассылки:</span>
+                    <button id="clearProbnikAttachmentBtn" type="button" class="text-rose-400 hover:text-rose-300 text-[11px] hidden">✕ Убрать</button>
+                  </div>
                   <input id="probnikAttachmentInput" type="text" placeholder="Ссылка на фото в ВК или код (photo-XXX_YYY)..." 
                     class="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/10 text-white placeholder-slate-400 text-xs font-mono">
                   <div id="probnikAttachmentBadge"></div>
+                </div>
+
+                <!-- Режим 2: Своя картинка для каждой категории -->
+                <div id="probnikTierAttachmentsWrap" class="hidden space-y-2">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-400">Вставь ссылку ВК или код (если пусто — без фото):</span>
+                    <button id="clearProbnikTierAttachmentsBtn" type="button" class="text-rose-400 hover:text-rose-300 hidden">✕ Очистить все</button>
+                  </div>
+                  <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-32 shrink-0 text-[11px] text-emerald-300 font-medium truncate" title="Сильные">🏆 Сильные</span>
+                      <input type="text" data-tier-att="good" placeholder="photo-XXX_YYY / ссылка" class="probnik-tier-att-input flex-1 min-w-0 px-2 py-1 rounded-md bg-black/40 border border-white/10 text-white placeholder-slate-500 text-[11px] font-mono">
+                      <span data-tier-att-status="good" class="w-4 text-center text-[11px] shrink-0"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-32 shrink-0 text-[11px] text-cyan-300 font-medium truncate" title="Середнячки (рост)">📈 Средние (рост)</span>
+                      <input type="text" data-tier-att="mid_growth" placeholder="photo-XXX_YYY / ссылка" class="probnik-tier-att-input flex-1 min-w-0 px-2 py-1 rounded-md bg-black/40 border border-white/10 text-white placeholder-slate-500 text-[11px] font-mono">
+                      <span data-tier-att-status="mid_growth" class="w-4 text-center text-[11px] shrink-0"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-32 shrink-0 text-[11px] text-amber-300 font-medium truncate" title="Середнячки (стабильно)">⚖️ Средние (стаб.)</span>
+                      <input type="text" data-tier-att="mid_stable" placeholder="photo-XXX_YYY / ссылка" class="probnik-tier-att-input flex-1 min-w-0 px-2 py-1 rounded-md bg-black/40 border border-white/10 text-white placeholder-slate-500 text-[11px] font-mono">
+                      <span data-tier-att-status="mid_stable" class="w-4 text-center text-[11px] shrink-0"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-32 shrink-0 text-[11px] text-indigo-300 font-medium truncate" title="Середнячки (успешный блок)">💪 Средние (успех)</span>
+                      <input type="text" data-tier-att="mid_solid" placeholder="photo-XXX_YYY / ссылка" class="probnik-tier-att-input flex-1 min-w-0 px-2 py-1 rounded-md bg-black/40 border border-white/10 text-white placeholder-slate-500 text-[11px] font-mono">
+                      <span data-tier-att-status="mid_solid" class="w-4 text-center text-[11px] shrink-0"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-32 shrink-0 text-[11px] text-rose-300 font-medium truncate" title="Слабые / Долги">📉 Слабые / Долги</span>
+                      <input type="text" data-tier-att="weak" placeholder="photo-XXX_YYY / ссылка" class="probnik-tier-att-input flex-1 min-w-0 px-2 py-1 rounded-md bg-black/40 border border-white/10 text-white placeholder-slate-500 text-[11px] font-mono">
+                      <span data-tier-att-status="weak" class="w-4 text-center text-[11px] shrink-0"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-32 shrink-0 text-[11px] text-orange-300 font-medium truncate" title="Новенькие">🆕 Новенькие</span>
+                      <input type="text" data-tier-att="newbie" placeholder="photo-XXX_YYY / ссылка" class="probnik-tier-att-input flex-1 min-w-0 px-2 py-1 rounded-md bg-black/40 border border-white/10 text-white placeholder-slate-500 text-[11px] font-mono">
+                      <span data-tier-att-status="newbie" class="w-4 text-center text-[11px] shrink-0"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-32 shrink-0 text-[11px] text-red-300 font-medium truncate" title="Пропали в блоке">🚨 Пропали</span>
+                      <input type="text" data-tier-att="lost" placeholder="photo-XXX_YYY / ссылка" class="probnik-tier-att-input flex-1 min-w-0 px-2 py-1 rounded-md bg-black/40 border border-white/10 text-white placeholder-slate-500 text-[11px] font-mono">
+                      <span data-tier-att-status="lost" class="w-4 text-center text-[11px] shrink-0"></span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1800,6 +1854,11 @@
       },
       
       probnikAttachment: localStorage.getItem('probnik_attachment') || null,
+      probnikAttachmentMode: localStorage.getItem('probnik_attachment_mode') || 'single',
+      probnikTierAttachments: (() => {
+        try { return JSON.parse(localStorage.getItem('probnik_tier_attachments') || '{}') || {}; }
+        catch { return {}; }
+      })(),
       broadcastProbnik: { active: false, paused: false, index: 0, timer: null },
       broadcastDialog: { active: false, paused: false, index: 0, timer: null }
     };
@@ -4638,6 +4697,25 @@ function categorizeStudent(s, goodThreshold = 70) {
       return null;
     }
 
+    function getProbnikCardAttachment(card) {
+      if (state.probnikAttachmentMode === 'per_tier') {
+        const map = state.probnikTierAttachments || {};
+        if (card.isLost && map.lost) return map.lost;
+        return map[card.tier] || null;
+      }
+      if (!state.probnikAttachment) {
+        const inp = document.getElementById('probnikAttachmentInput');
+        if (inp && inp.value.trim()) {
+          const parsed = parseVkAttachment(inp.value);
+          if (parsed) {
+            state.probnikAttachment = parsed;
+            localStorage.setItem('probnik_attachment', parsed);
+          }
+        }
+      }
+      return state.probnikAttachment || null;
+    }
+
     async function sendProbnikMessage(card) {
       if (!card.vkId) return { success: false, error: 'Нет VK ID' };
       try {
@@ -4646,22 +4724,12 @@ function categorizeStudent(s, goodThreshold = 70) {
           message: card.message,
           random_id: Math.floor(Math.random() * 2000000000)
         };
-        // Auto-detect attachment from input if not set yet
-        if (!state.probnikAttachment) {
-          const inp = document.getElementById('probnikAttachmentInput');
-          if (inp && inp.value.trim()) {
-            const parsed = parseVkAttachment(inp.value);
-            if (parsed) {
-              state.probnikAttachment = parsed;
-              localStorage.setItem('probnik_attachment', parsed);
-            }
-          }
-        }
-        if (state.probnikAttachment) {
-          params.attachment = state.probnikAttachment;
+        const att = getProbnikCardAttachment(card);
+        if (att) {
+          params.attachment = att;
         }
         await callVkApi('messages.send', params);
-        return { success: true };
+        return { success: true, attachment: att };
       } catch (err) {
         return { success: false, error: err.error_msg || err.message };
       }
@@ -4691,7 +4759,7 @@ function categorizeStudent(s, goodThreshold = 70) {
       if (res.success) {
         const sentEl = document.getElementById('probnikStatSent');
         sentEl.textContent = +sentEl.textContent + 1;
-        logProbnik(`✓ Сообщение доставлено: ${c.name} (id${c.vkId})${state.probnikAttachment ? ' 🖼️ [' + state.probnikAttachment + ']' : ''}`, 'success');
+        logProbnik(`✓ Сообщение доставлено: ${c.name} (id${c.vkId})${res.attachment ? ' 🖼️ [' + res.attachment + ']' : ''}`, 'success');
       } else {
         const failEl = document.getElementById('probnikStatFailed');
         failEl.textContent = +failEl.textContent + 1;
@@ -7445,6 +7513,104 @@ function categorizeStudent(s, goodThreshold = 70) {
           updateProbnikAttachmentUI(null);
         });
       }
+
+      // Переключатель режима вложений (Одна всем / По категориям)
+      const probnikAttModeSingleBtn = document.getElementById('probnikAttModeSingleBtn');
+      const probnikAttModePerTierBtn = document.getElementById('probnikAttModePerTierBtn');
+      const probnikSingleAttachmentWrap = document.getElementById('probnikSingleAttachmentWrap');
+      const probnikTierAttachmentsWrap = document.getElementById('probnikTierAttachmentsWrap');
+      const clearProbnikTierAttachmentsBtn = document.getElementById('clearProbnikTierAttachmentsBtn');
+
+      function applyProbnikAttachmentMode(mode) {
+        state.probnikAttachmentMode = mode === 'per_tier' ? 'per_tier' : 'single';
+        localStorage.setItem('probnik_attachment_mode', state.probnikAttachmentMode);
+        if (state.probnikAttachmentMode === 'per_tier') {
+          probnikSingleAttachmentWrap?.classList.add('hidden');
+          probnikTierAttachmentsWrap?.classList.remove('hidden');
+          probnikAttModePerTierBtn?.classList.add('bg-indigo-600', 'text-white');
+          probnikAttModePerTierBtn?.classList.remove('text-slate-300');
+          probnikAttModeSingleBtn?.classList.remove('bg-indigo-600', 'text-white');
+          probnikAttModeSingleBtn?.classList.add('text-slate-300');
+        } else {
+          probnikTierAttachmentsWrap?.classList.add('hidden');
+          probnikSingleAttachmentWrap?.classList.remove('hidden');
+          probnikAttModeSingleBtn?.classList.add('bg-indigo-600', 'text-white');
+          probnikAttModeSingleBtn?.classList.remove('text-slate-300');
+          probnikAttModePerTierBtn?.classList.remove('bg-indigo-600', 'text-white');
+          probnikAttModePerTierBtn?.classList.add('text-slate-300');
+        }
+      }
+
+      if (probnikAttModeSingleBtn) {
+        probnikAttModeSingleBtn.addEventListener('click', () => applyProbnikAttachmentMode('single'));
+      }
+      if (probnikAttModePerTierBtn) {
+        probnikAttModePerTierBtn.addEventListener('click', () => applyProbnikAttachmentMode('per_tier'));
+      }
+      applyProbnikAttachmentMode(state.probnikAttachmentMode);
+
+      function updateTierClearBtnVisibility() {
+        const hasAny = Object.values(state.probnikTierAttachments || {}).some(Boolean);
+        if (clearProbnikTierAttachmentsBtn) {
+          clearProbnikTierAttachmentsBtn.classList.toggle('hidden', !hasAny);
+        }
+      }
+
+      document.querySelectorAll('.probnik-tier-att-input').forEach(inp => {
+        const tierKey = inp.dataset.tierAtt;
+        const statusEl = document.querySelector(`[data-tier-att-status="${tierKey}"]`);
+
+        const syncTierInput = () => {
+          const raw = inp.value.trim();
+          const parsed = parseVkAttachment(raw);
+          if (parsed) {
+            state.probnikTierAttachments[tierKey] = parsed;
+            if (statusEl) {
+              statusEl.textContent = '✓';
+              statusEl.className = 'w-4 text-center text-[11px] shrink-0 text-emerald-400 font-bold';
+              statusEl.title = 'Прикреплено: ' + parsed;
+            }
+          } else {
+            delete state.probnikTierAttachments[tierKey];
+            if (raw) {
+              if (statusEl) {
+                statusEl.textContent = '⚠️';
+                statusEl.className = 'w-4 text-center text-[11px] shrink-0 text-rose-400';
+                statusEl.title = 'Неверный формат: нужна ссылка vk.com/photo-XXX_YYY или photo-XXX_YYY';
+              }
+            } else if (statusEl) {
+              statusEl.textContent = '';
+              statusEl.title = '';
+            }
+          }
+          localStorage.setItem('probnik_tier_attachments', JSON.stringify(state.probnikTierAttachments));
+          updateTierClearBtnVisibility();
+        };
+
+        const savedVal = (state.probnikTierAttachments || {})[tierKey];
+        if (savedVal) {
+          inp.value = savedVal;
+          syncTierInput();
+        }
+
+        inp.addEventListener('input', syncTierInput);
+        inp.addEventListener('change', syncTierInput);
+        inp.addEventListener('paste', () => setTimeout(syncTierInput, 50));
+      });
+
+      if (clearProbnikTierAttachmentsBtn) {
+        clearProbnikTierAttachmentsBtn.addEventListener('click', () => {
+          state.probnikTierAttachments = {};
+          localStorage.removeItem('probnik_tier_attachments');
+          document.querySelectorAll('.probnik-tier-att-input').forEach(inp => {
+            inp.value = '';
+            const statusEl = document.querySelector(`[data-tier-att-status="${inp.dataset.tierAtt}"]`);
+            if (statusEl) { statusEl.textContent = ''; statusEl.title = ''; }
+          });
+          updateTierClearBtnVisibility();
+        });
+      }
+      updateTierClearBtnVisibility();
 
       // Загрузка реальных имен из ВК
       async function fetchVkRealNames() {
