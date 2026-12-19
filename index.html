@@ -4690,12 +4690,22 @@ function categorizeStudent(s, goodThreshold = 70) {
       const clean = str.trim();
       if (!clean) return null;
       // Matches photo-123456_789012, doc-123456_789012, album links, and raw parameters
-      const photoMatch = clean.match(/(photo-?\d+_\d+)/i);
+      const photoMatch = clean.match(/(photo-?\d+_\d+(?:_[a-zA-Z0-9]+)?)/i);
       if (photoMatch) return photoMatch[1];
-      const docMatch = clean.match(/(doc-?\d+_\d+)/i);
+      const docMatch = clean.match(/(doc-?\d+_\d+(?:_[a-zA-Z0-9]+)?)/i);
       if (docMatch) return docMatch[1];
       return null;
     }
+
+    const BLOCK4_DEFAULT_TIER_ATTACHMENTS = {
+      good: 'photo-241319532_457239083_d52cfbd45c1316314f',       // 100БАЛЛЬНЫЙ САНТА
+      mid_growth: 'photo-241319532_457239084_eafc864fc147b8780a', // УПОРНЫЙ БОЕЦ
+      mid_solid: 'photo-241319532_457239085_a3ab433f5258ce9868',  // МИСТЕР ДЗ
+      mid_stable: 'photo-241319532_457239086_8cb7ff2ceecbc2f4cb', // ТИТУЛ УМНИЦЫ
+      weak: 'photo-241319532_457239087_f4440325cd990ba16d',       // СНЕЖНЫЙ БУБЛИК
+      newbie: 'photo-241319532_457239088_4828c8c9031324a39d',     // КОЛЛЕКЦИОНЕР МЕМОВ
+      lost: 'photo-241319532_457239088_4828c8c9031324a39d'        // КОЛЛЕКЦИОНЕР МЕМОВ
+    };
 
     function getProbnikCardAttachment(card) {
       if (state.probnikAttachmentMode === 'per_tier') {
@@ -5014,6 +5024,9 @@ function categorizeStudent(s, goodThreshold = 70) {
         threshInput.value = curThresh;
       }
       updateDynamicThresholdLabels(curThresh);
+      if (typeof window.syncProbnikAttachmentsForBlock === 'function') {
+        window.syncProbnikAttachmentsForBlock(n);
+      }
 
       // 1. Обновление шапки и бейджей
       if (state.mode === 'probnik' || !state.mode) {
@@ -7583,31 +7596,69 @@ function categorizeStudent(s, goodThreshold = 70) {
               statusEl.title = '';
             }
           }
-          localStorage.setItem('probnik_tier_attachments', JSON.stringify(state.probnikTierAttachments));
+          const storageKey = state.selectedBlock === 4 ? 'probnik_tier_attachments_b4' : 'probnik_tier_attachments';
+          localStorage.setItem(storageKey, JSON.stringify(state.probnikTierAttachments));
           updateTierClearBtnVisibility();
         };
-
-        const savedVal = (state.probnikTierAttachments || {})[tierKey];
-        if (savedVal) {
-          inp.value = savedVal;
-          syncTierInput();
-        }
 
         inp.addEventListener('input', syncTierInput);
         inp.addEventListener('change', syncTierInput);
         inp.addEventListener('paste', () => setTimeout(syncTierInput, 50));
       });
 
+      function renderTierAttachmentInputsFromState() {
+        document.querySelectorAll('.probnik-tier-att-input').forEach(inp => {
+          const tierKey = inp.dataset.tierAtt;
+          const statusEl = document.querySelector(`[data-tier-att-status="${tierKey}"]`);
+          const val = (state.probnikTierAttachments || {})[tierKey] || '';
+          inp.value = val;
+          if (statusEl) {
+            if (val) {
+              statusEl.textContent = '✓';
+              statusEl.className = 'w-4 text-center text-[11px] shrink-0 text-emerald-400 font-bold';
+              statusEl.title = 'Прикреплено: ' + val;
+            } else {
+              statusEl.textContent = '';
+              statusEl.title = '';
+            }
+          }
+        });
+        updateTierClearBtnVisibility();
+      }
+
+      window.syncProbnikAttachmentsForBlock = function(blockNum) {
+        if (blockNum === 4) {
+          let b4Map = null;
+          try {
+            const raw = localStorage.getItem('probnik_tier_attachments_b4');
+            if (raw) b4Map = JSON.parse(raw);
+          } catch {}
+          state.probnikTierAttachments = (b4Map && Object.keys(b4Map).length > 0)
+            ? b4Map
+            : { ...BLOCK4_DEFAULT_TIER_ATTACHMENTS };
+          applyProbnikAttachmentMode('per_tier');
+          renderTierAttachmentInputsFromState();
+        } else {
+          let otherMap = {};
+          try {
+            const raw = localStorage.getItem('probnik_tier_attachments');
+            if (raw) otherMap = JSON.parse(raw) || {};
+          } catch {}
+          state.probnikTierAttachments = otherMap;
+          applyProbnikAttachmentMode('single');
+          renderTierAttachmentInputsFromState();
+        }
+      };
+
+      // Синхронизировать для текущего активного блока при загрузке
+      window.syncProbnikAttachmentsForBlock(state.selectedBlock || 3);
+
       if (clearProbnikTierAttachmentsBtn) {
         clearProbnikTierAttachmentsBtn.addEventListener('click', () => {
           state.probnikTierAttachments = {};
-          localStorage.removeItem('probnik_tier_attachments');
-          document.querySelectorAll('.probnik-tier-att-input').forEach(inp => {
-            inp.value = '';
-            const statusEl = document.querySelector(`[data-tier-att-status="${inp.dataset.tierAtt}"]`);
-            if (statusEl) { statusEl.textContent = ''; statusEl.title = ''; }
-          });
-          updateTierClearBtnVisibility();
+          const storageKey = state.selectedBlock === 4 ? 'probnik_tier_attachments_b4' : 'probnik_tier_attachments';
+          localStorage.setItem(storageKey, JSON.stringify({}));
+          renderTierAttachmentInputsFromState();
         });
       }
       updateTierClearBtnVisibility();
